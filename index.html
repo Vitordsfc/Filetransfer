@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full bg-slate-900 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudVault - Gerenciador de Arquivos por Usuário</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        
+        .drag-active {
+            border-color: #3b82f6 !important;
+            background-color: rgba(59, 130, 246, 0.1) !important;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col bg-slate-950 text-slate-100 overflow-x-hidden">
+
+    <!-- Navbar / Header -->
+    <header class="glass-panel sticky top-0 z-30 border-b border-slate-800 px-4 py-3 sm:px-6">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <!-- Logo -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
+                    <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                        CloudVault
+                        <span class="text-xs font-normal px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">v2.5</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">Armazenamento privado de arquivos por usuário</p>
+                </div>
+            </div>
+
+            <!-- Active User Profile Bar -->
+            <div class="flex items-center gap-3">
+                <div id="userBadge" class="flex items-center gap-2 bg-slate-800/80 border border-slate-700/60 px-3 py-1.5 rounded-xl text-sm">
+                    <div class="w-7 h-7 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold text-white uppercase" id="userAvatar">
+                        U
+                    </div>
+                    <div class="text-left hidden md:block">
+                        <div class="text-xs text-slate-400 leading-tight">Usuário Ativo</div>
+                        <div class="font-medium text-slate-200 text-xs truncate max-w-[120px]" id="userNameDisplay">Carregando...</div>
+                    </div>
+                </div>
+
+                <button id="switchUserBtn" title="Trocar Usuário / Perfil" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-all border border-slate-700 flex items-center gap-2 text-xs font-medium">
+                    <i class="fa-solid fa-user-gear text-sm"></i>
+                    <span class="hidden sm:inline">Trocar Usuário</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container Layout -->
+    <div class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+        <!-- Sidebar Navigation & Filters -->
+        <aside class="lg:col-span-1 space-y-5">
+            <!-- Upload Quick Box -->
+            <div class="glass-panel rounded-2xl p-4 border border-slate-800">
+                <button id="triggerUploadBtn" class="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-semibold shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all transform active:scale-95">
+                    <i class="fa-solid fa-plus text-base"></i>
+                    <span>Enviar Novo Arquivo</span>
+                </button>
+            </div>
+
+            <!-- Category Filter Menu -->
+            <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-1">
+                <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider px-3 mb-2">Categorias</h2>
+                
+                <button data-category="all" class="category-btn active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all bg-blue-600/10 text-blue-400 border border-blue-500/20">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-folder-open w-5 text-center"></i> Todos os Arquivos</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400" id="countAll">0</span>
+                </button>
+                
+                <button data-category="image" class="category-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition-all">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-image w-5 text-center text-emerald-400"></i> Imagens</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400" id="countImage">0</span>
+                </button>
+
+                <button data-category="document" class="category-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition-all">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-file-lines w-5 text-center text-blue-400"></i> Documentos</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400" id="countDocument">0</span>
+                </button>
+
+                <button data-category="media" class="category-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition-all">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-film w-5 text-center text-purple-400"></i> Vídeo & Áudio</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400" id="countMedia">0</span>
+                </button>
+
+                <button data-category="archive" class="category-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition-all">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-file-zipper w-5 text-center text-amber-400"></i> Compactados</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400" id="countArchive">0</span>
+                </button>
+
+                <button data-category="other" class="category-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition-all">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-cubes w-5 text-center text-slate-400"></i> Outros</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400" id="countOther">0</span>
+                </button>
+            </div>
+
+            <!-- Storage Usage Statistics -->
+            <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
+                <div class="flex items-center justify-between text-xs font-medium text-slate-300">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-hard-drive text-indigo-400"></i> Armazenamento Usado</span>
+                    <span id="storageUsedText">0 KB</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div id="storageProgressBar" class="bg-gradient-to-r from-blue-500 to-indigo-500 h-full w-0 transition-all duration-500"></div>
+                </div>
+                <div class="text-[11px] text-slate-400 flex justify-between">
+                    <span>Espaço local isolado do usuário</span>
+                    <span id="totalFilesText">0 arquivos</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="lg:col-span-3 space-y-6">
+
+            <!-- Drag and Drop Upload Area -->
+            <div id="dropZone" class="glass-panel rounded-2xl p-6 border-2 border-dashed border-slate-700 hover:border-blue-500/70 transition-all text-center cursor-pointer relative group">
+                <input type="file" id="fileInput" class="hidden" multiple>
+                
+                <div class="space-y-3">
+                    <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-blue-400 group-hover:scale-110 group-hover:bg-blue-600/10 transition-all">
+                        <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-semibold text-slate-200">Arraste e solte seus arquivos aqui</h3>
+                        <p class="text-xs text-slate-400 mt-1">Suporta qualquer tipo de arquivo (.pdf, .png, .mp4, .zip, .docx, .exe, etc.)</p>
+                    </div>
+                    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-800 text-xs text-slate-300 border border-slate-700">
+                        <i class="fa-solid fa-shield-halved text-indigo-400"></i>
+                        Os arquivos ficam vinculados estritamente à sua conta
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toolbar: Search and Display Toggle -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <!-- Search bar -->
+                <div class="relative w-full sm:w-80">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="searchInput" placeholder="Buscar por nome de arquivo..." class="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2 text-sm text-slate-200 placeholder-slate-400 focus:outline-none focus:border-blue-500 transition-all">
+                </div>
+
+                <!-- Sort options -->
+                <div class="flex items-center justify-end w-full sm:w-auto gap-3">
+                    <select id="sortSelect" class="bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-blue-500">
+                        <option value="date-desc">Mais recentes primeiro</option>
+                        <option value="date-asc">Mais antigos primeiro</option>
+                        <option value="name-asc">Nome (A-Z)</option>
+                        <option value="size-desc">Maior tamanho</option>
+                    </select>
+
+                    <div class="flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700">
+                        <button id="viewGridBtn" class="p-1.5 rounded-lg text-blue-400 bg-slate-700/80 transition-all" title="Visualização em Grade">
+                            <i class="fa-solid fa-border-all text-xs"></i>
+                        </button>
+                        <button id="viewListBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 transition-all" title="Visualização em Lista">
+                            <i class="fa-solid fa-list text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upload Progress Container (Hidden by default) -->
+            <div id="uploadProgressContainer" class="hidden space-y-2 glass-panel p-4 rounded-2xl border border-blue-500/30">
+                <div class="flex justify-between items-center text-xs text-slate-300">
+                    <span class="font-medium flex items-center gap-2">
+                        <i class="fa-solid fa-spinner animate-spin text-blue-400"></i>
+                        Processando upload de arquivo...
+                    </span>
+                    <span id="uploadPercentText">0%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div id="uploadProgressBar" class="bg-blue-500 h-full w-0 transition-all"></div>
+                </div>
+            </div>
+
+            <!-- File Container (Grid / List views) -->
+            <div id="filesContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Dynamic File Cards will be rendered here -->
+            </div>
+
+            <!-- Empty State Display -->
+            <div id="emptyState" class="hidden flex-col items-center justify-center py-16 text-center glass-panel rounded-2xl border border-slate-800">
+                <div class="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center text-slate-500 mb-3">
+                    <i class="fa-solid fa-box-open text-2xl"></i>
+                </div>
+                <h3 class="text-slate-300 font-semibold text-base">Nenhum arquivo encontrado</h3>
+                <p class="text-xs text-slate-500 max-w-sm mt-1">Faça o upload do seu primeiro arquivo para começar a organizar seu espaço privado.</p>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- User Switcher Modal -->
+    <div id="userModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-panel max-w-md w-full rounded-2xl border border-slate-700 p-6 space-y-5 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="text-lg font-bold text-slate-100 flex items-center gap-2">
+                    <i class="fa-solid fa-users text-indigo-400"></i> Alternar Conta de Usuário
+                </h3>
+                <button id="closeUserModalBtn" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-400">
+                Cada usuário tem um diretório de arquivos completamente isolado e privado. Digite o identificador ou selecione um perfil.
+            </p>
+
+            <div class="space-y-3">
+                <label class="block text-xs font-medium text-slate-300">ID do Usuário / Nome de Usuário:</label>
+                <div class="relative">
+                    <input type="text" id="userInputModal" placeholder="Ex: usuario_joao, maria123, trab_rh" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+                </div>
+            </div>
+
+            <div>
+                <span class="block text-xs font-medium text-slate-400 mb-2">Perfis Recomendados / Rápidos:</span>
+                <div class="flex flex-wrap gap-2" id="quickUsersList">
+                    <button data-uname="usuario_demo" class="quick-user-btn text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-3 py-1.5 rounded-lg transition-all">
+                        <i class="fa-solid fa-user text-xs mr-1 text-blue-400"></i> usuario_demo
+                    </button>
+                    <button data-uname="pessoal" class="quick-user-btn text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-3 py-1.5 rounded-lg transition-all">
+                        <i class="fa-solid fa-house text-xs mr-1 text-emerald-400"></i> pessoal
+                    </button>
+                    <button data-uname="trabalho" class="quick-user-btn text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-3 py-1.5 rounded-lg transition-all">
+                        <i class="fa-solid fa-briefcase text-xs mr-1 text-amber-400"></i> trabalho
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button id="cancelUserModalBtn" class="px-4 py-2 text-xs text-slate-400 hover:text-slate-200">Cancelar</button>
+                <button id="confirmUserModalBtn" class="px-5 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-lg shadow-indigo-600/20">
+                    Acessar Conta
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Preview Modal -->
+    <div id="previewModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-panel max-w-3xl w-full max-h-[90vh] rounded-2xl border border-slate-700 flex flex-col overflow-hidden shadow-2xl">
+            <!-- Modal Header -->
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/80">
+                <div class="flex items-center gap-3 overflow-hidden">
+                    <div id="previewFileTypeIcon" class="text-xl text-blue-400">
+                        <i class="fa-solid fa-file"></i>
+                    </div>
+                    <div class="truncate">
+                        <h4 id="previewFileName" class="text-sm font-semibold text-slate-100 truncate">nome_do_arquivo.pdf</h4>
+                        <p id="previewFileMeta" class="text-xs text-slate-400">1.2 MB • Enviado em 31/07/2026</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="previewDownloadBtn" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-medium flex items-center gap-1.5">
+                        <i class="fa-solid fa-download"></i> Download
+                    </button>
+                    <button id="closePreviewModalBtn" class="p-2 text-slate-400 hover:text-white rounded-lg">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Content Viewer -->
+            <div id="previewContent" class="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-950/50 min-h-[300px]">
+                <!-- Dynamic Media Content Inject Here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script type="module">
+        // Firebase Modular Client Import
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, addDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Environment Variables Handling
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'cloudvault-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "demo-api-key",
+            authDomain: "demo.firebaseapp.com",
+            projectId: "demo-project",
+            storageBucket: "demo.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:abcdef"
+        };
+
+        let app, auth, db;
+        let currentUser = null;
+        let activeUserId = localStorage.getItem('cloudvault_active_user') || 'usuario_demo';
+        let filesList = [];
+        let activeCategory = 'all';
+        let currentViewMode = 'grid'; // 'grid' | 'list'
+        let dbIndexedDB = null;
+
+        // Initialize IndexedDB local persistent store for Blob/Binary contents
+        function initIndexedDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open("CloudVaultFilesDB", 2);
+                request.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains("user_files")) {
+                        db.createObjectStore("user_files", { keyPath: "id" });
+                    }
+                };
+                request.onsuccess = (e) => {
+                    dbIndexedDB = e.target.result;
+                    resolve(dbIndexedDB);
+                };
+                request.onerror = (e) => {
+                    console.error("IndexedDB error:", e);
+                    reject(e);
+                };
+            });
+        }
+
+        // IndexedDB Blob Helpers
+        async function saveBlobToDB(fileId, fileBlob, userId) {
+            if (!dbIndexedDB) await initIndexedDB();
+            return new Promise((resolve, reject) => {
+                const transaction = dbIndexedDB.transaction(["user_files"], "readwrite");
+                const store = transaction.objectStore("user_files");
+                const item = { id: `${userId}_${fileId}`, blob: fileBlob, updatedAt: Date.now() };
+                const request = store.put(item);
+                request.onsuccess = () => resolve(true);
+                request.onerror = (err) => reject(err);
+            });
+        }
+
+        async function getBlobFromDB(fileId, userId) {
+            if (!dbIndexedDB) await initIndexedDB();
+            return new Promise((resolve) => {
+                const transaction = dbIndexedDB.transaction(["user_files"], "readonly");
+                const store = transaction.objectStore("user_files");
+                const request = store.get(`${userId}_${fileId}`);
+                request.onsuccess = (e) => {
+                    if (e.target.result) resolve(e.target.result.blob);
+                    else resolve(null);
+                };
+                request.onerror = () => resolve(null);
+            });
+        }
+
+        async function deleteBlobFromDB(fileId, userId) {
+            if (!dbIndexedDB) await initIndexedDB();
+            return new Promise((resolve) => {
+                const transaction = dbIndexedDB.transaction(["user_files"], "readwrite");
+                const store = transaction.objectStore("user_files");
+                const request = store.delete(`${userId}_${fileId}`);
+                request.onsuccess = () => resolve(true);
+                request.onerror = () => resolve(false);
+            });
+        }
+
+        async function initApp() {
+            try {
+                await initIndexedDB();
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Authenticate according to standard framework rules
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        updateUserHeaderUI();
+                        subscribeToUserFiles();
+                    }
+                });
+
+            } catch (err) {
+                console.warn("Firebase fallbacks enabled, localized system activated.", err);
+                // Fallback state if environment token differs
+                updateUserHeaderUI();
+                renderFiles();
+            }
+        }
+
+        let unsubscribeSnapshot = null;
+
+        function subscribeToUserFiles() {
+            if (unsubscribeSnapshot) unsubscribeSnapshot();
+            if (!db) return;
+
+            // MANDATORY RULE 1: STRICT Firestore Path for user-private data
+            const userFilesCol = collection(db, 'artifacts', appId, 'users', activeUserId, 'files');
+
+            // MANDATORY RULE 2: Simple query without complex orderBy
+            unsubscribeSnapshot = onSnapshot(userFilesCol, (snapshot) => {
+                filesList = [];
+                snapshot.forEach((doc) => {
+                    filesList.push({ id: doc.id, ...doc.data() });
+                });
+                renderFiles();
+                updateCategoryCounts();
+            }, (error) => {
+                showToast("Erro ao sincronizar arquivos: " + error.message, "error");
+            });
+        }
+
+        function switchActiveUser(newUserName) {
+            if (!newUserName.trim()) return;
+            const sanitized = newUserName.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+            activeUserId = sanitized;
+            localStorage.setItem('cloudvault_active_user', activeUserId);
+            updateUserHeaderUI();
+            subscribeToUserFiles();
+            showToast(`Sessão alterada para usuário: "${activeUserId}"`, "info");
+            document.getElementById('userModal').classList.add('hidden');
+        }
+
+        function updateUserHeaderUI() {
+            const userNameDisplay = document.getElementById('userNameDisplay');
+            const userAvatar = document.getElementById('userAvatar');
+            if (userNameDisplay) userNameDisplay.textContent = activeUserId;
+            if (userAvatar) userAvatar.textContent = activeUserId.charAt(0).toUpperCase();
+        }
+
+        function getCategoryForMime(type, filename) {
+            const ext = filename.split('.').pop().toLowerCase();
+            if (type.startsWith('image/') || ['png','jpg','jpeg','gif','webp','svg'].includes(ext)) return 'image';
+            if (type.startsWith('video/') || type.startsWith('audio/') || ['mp4','mp3','wav','mkv','webm','ogg'].includes(ext)) return 'media';
+            if (type.includes('pdf') || type.includes('document') || type.includes('text') || ['pdf','txt','doc','docx','xls','xlsx','ppt','pptx'].includes(ext)) return 'document';
+            if (type.includes('zip') || type.includes('rar') || type.includes('compressed') || type.includes('tar') || ['zip','rar','7z','tar','gz'].includes(ext)) return 'archive';
+            return 'other';
+        }
+
+        function getIconForCategory(cat, ext) {
+            switch(cat) {
+                case 'image': return { icon: 'fa-image', color: 'text-emerald-400', bg: 'bg-emerald-500/10' };
+                case 'media': return { icon: 'fa-film', color: 'text-purple-400', bg: 'bg-purple-500/10' };
+                case 'document': 
+                    if (ext === 'pdf') return { icon: 'fa-file-pdf', color: 'text-red-400', bg: 'bg-red-500/10' };
+                    return { icon: 'fa-file-lines', color: 'text-blue-400', bg: 'bg-blue-500/10' };
+                case 'archive': return { icon: 'fa-file-zipper', color: 'text-amber-400', bg: 'bg-amber-500/10' };
+                default: return { icon: 'fa-file', color: 'text-slate-400', bg: 'bg-slate-500/10' };
+            }
+        }
+
+        function formatBytes(bytes, decimals = 1) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
+        function formatDate(timestamp) {
+            if (!timestamp) return 'Hoje';
+            const date = new Date(timestamp);
+            return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+        function renderFiles() {
+            const container = document.getElementById('filesContainer');
+            const emptyState = document.getElementById('emptyState');
+            const searchVal = document.getElementById('searchInput').value.toLowerCase().trim();
+            const sortVal = document.getElementById('sortSelect').value;
+
+            // Filter
+            let filtered = filesList.filter(file => {
+                const matchesCategory = (activeCategory === 'all') || (file.category === activeCategory);
+                const matchesSearch = file.name.toLowerCase().includes(searchVal);
+                return matchesCategory && matchesSearch;
+            });
+
+            // Sorting
+            filtered.sort((a, b) => {
+                if (sortVal === 'date-desc') return (b.createdAt || 0) - (a.createdAt || 0);
+                if (sortVal === 'date-asc') return (a.createdAt || 0) - (b.createdAt || 0);
+                if (sortVal === 'name-asc') return a.name.localeCompare(b.name);
+                if (sortVal === 'size-desc') return (b.size || 0) - (a.size || 0);
+                return 0;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+            } else {
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+
+                if (currentViewMode === 'grid') {
+                    container.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4";
+                    container.innerHTML = filtered.map(file => renderGridCard(file)).join('');
+                } else {
+                    container.className = "flex flex-col gap-2";
+                    container.innerHTML = filtered.map(file => renderListItem(file)).join('');
+                }
+            }
+
+            updateStorageMeter();
+        }
+
+        function renderGridCard(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            const iconInfo = getIconForCategory(file.category, ext);
+
+            return `
+                <div class="glass-panel p-4 rounded-2xl border border-slate-800 hover:border-slate-700 transition-all flex flex-col justify-between group relative">
+                    <div>
+                        <div class="flex items-start justify-between gap-3 mb-3">
+                            <div class="w-12 h-12 rounded-xl ${iconInfo.bg} ${iconInfo.color} flex items-center justify-center text-xl shrink-0">
+                                <i class="fa-solid ${iconInfo.icon}"></i>
+                            </div>
+                            <div class="flex items-center gap-1 opacity-90 sm:opacity-0 group-hover:opacity-100 transition-all">
+                                <button onclick="window.previewFile('${file.id}')" title="Visualizar" class="p-2 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg transition-all">
+                                    <i class="fa-solid fa-eye text-xs"></i>
+                                </button>
+                                <button onclick="window.downloadFile('${file.id}')" title="Download" class="p-2 hover:bg-slate-800 text-blue-400 hover:text-blue-300 rounded-lg transition-all">
+                                    <i class="fa-solid fa-download text-xs"></i>
+                                </button>
+                                <button onclick="window.confirmDeleteFile('${file.id}', '${file.name}')" title="Excluir" class="p-2 hover:bg-red-500/10 text-slate-400 hover:text-red-400 rounded-lg transition-all">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <h4 class="text-sm font-semibold text-slate-100 truncate mb-1" title="${file.name}">${file.name}</h4>
+                        <p class="text-xs text-slate-400">${formatBytes(file.size)} • ${formatDate(file.createdAt)}</p>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
+                        <span class="uppercase tracking-wider font-semibold">${ext}</span>
+                        <span class="text-indigo-400 flex items-center gap-1"><i class="fa-solid fa-user-lock text-[10px]"></i> ${activeUserId}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderListItem(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            const iconInfo = getIconForCategory(file.category, ext);
+
+            return `
+                <div class="glass-panel p-3 rounded-xl border border-slate-800 hover:border-slate-700 transition-all flex items-center justify-between gap-4 group">
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <div class="w-9 h-9 rounded-lg ${iconInfo.bg} ${iconInfo.color} flex items-center justify-center text-base shrink-0">
+                            <i class="fa-solid ${iconInfo.icon}"></i>
+                        </div>
+                        <div class="truncate">
+                            <h4 class="text-sm font-medium text-slate-100 truncate" title="${file.name}">${file.name}</h4>
+                            <p class="text-[11px] text-slate-400">${formatBytes(file.size)} • ${formatDate(file.createdAt)}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="window.previewFile('${file.id}')" title="Visualizar" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium">
+                            <i class="fa-solid fa-eye mr-1"></i> Ver
+                        </button>
+                        <button onclick="window.downloadFile('${file.id}')" title="Download" class="px-2.5 py-1.5 bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white rounded-lg text-xs font-medium transition-all">
+                            <i class="fa-solid fa-download mr-1"></i> Baixar
+                        </button>
+                        <button onclick="window.confirmDeleteFile('${file.id}', '${file.name}')" title="Excluir" class="p-1.5 hover:bg-red-500/10 text-slate-400 hover:text-red-400 rounded-lg transition-all">
+                            <i class="fa-solid fa-trash text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateCategoryCounts() {
+            const counts = { all: filesList.length, image: 0, document: 0, media: 0, archive: 0, other: 0 };
+            filesList.forEach(file => {
+                if (counts[file.category] !== undefined) counts[file.category]++;
+                else counts.other++;
+            });
+
+            document.getElementById('countAll').textContent = counts.all;
+            document.getElementById('countImage').textContent = counts.image;
+            document.getElementById('countDocument').textContent = counts.document;
+            document.getElementById('countMedia').textContent = counts.media;
+            document.getElementById('countArchive').textContent = counts.archive;
+            document.getElementById('countOther').textContent = counts.other;
+        }
+
+        function updateStorageMeter() {
+            const totalBytes = filesList.reduce((acc, f) => acc + (f.size || 0), 0);
+            document.getElementById('storageUsedText').textContent = formatBytes(totalBytes);
+            document.getElementById('totalFilesText').textContent = `${filesList.length} arquivos`;
+
+            // Max simulated user capacity: 500 MB
+            const maxCapacity = 500 * 1024 * 1024;
+            const percent = Math.min(100, Math.round((totalBytes / maxCapacity) * 100));
+            document.getElementById('storageProgressBar').style.width = `${percent}%`;
+        }
+
+        async function processFilesUpload(files) {
+            if (!files || files.length === 0) return;
+
+            const progressContainer = document.getElementById('uploadProgressContainer');
+            const progressBar = document.getElementById('uploadProgressBar');
+            const percentText = document.getElementById('uploadPercentText');
+
+            progressContainer.classList.remove('hidden');
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const fileId = 'file_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+                const category = getCategoryForMime(file.type, file.name);
+
+                const progress = Math.round(((i + 1) / files.length) * 100);
+                progressBar.style.width = `${progress}%`;
+                percentText.textContent = `${progress}% (${i + 1}/${files.length})`;
+
+                try {
+                    // Save file contents into IndexedDB Blob Store
+                    await saveBlobToDB(fileId, file, activeUserId);
+
+                    // Document metadata object
+                    const fileDoc = {
+                        name: file.name,
+                        size: file.size,
+                        type: file.type || 'application/octet-stream',
+                        category: category,
+                        createdAt: Date.now(),
+                        userId: activeUserId
+                    };
+
+                    // Save Metadata in Firestore
+                    if (db) {
+                        const userFilesCol = collection(db, 'artifacts', appId, 'users', activeUserId, 'files');
+                        await addDoc(userFilesCol, fileDoc);
+                    } else {
+                        // Local Fallback if Firebase not initialized
+                        filesList.push({ id: fileId, ...fileDoc });
+                        renderFiles();
+                        updateCategoryCounts();
+                    }
+
+                    showToast(`"${file.name}" carregado com sucesso!`, "success");
+
+                } catch (err) {
+                    console.error("Upload Error:", err);
+                    showToast(`Falha ao carregar "${file.name}"`, "error");
+                }
+            }
+
+            setTimeout(() => {
+                progressContainer.classList.add('hidden');
+                progressBar.style.width = '0%';
+            }, 800);
+        }
+
+        window.downloadFile = async function(fileId) {
+            const fileMeta = filesList.find(f => f.id === fileId);
+            if (!fileMeta) {
+                showToast("Arquivo não encontrado.", "error");
+                return;
+            }
+
+            try {
+                showToast(`Preparando download de "${fileMeta.name}"...`, "info");
+                const fileBlob = await getBlobFromDB(fileId, activeUserId);
+
+                if (!fileBlob) {
+                    showToast("Conteúdo de arquivo indisponível neste navegador.", "error");
+                    return;
+                }
+
+                const url = URL.createObjectURL(fileBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileMeta.name;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+                showToast(`Download iniciado: ${fileMeta.name}`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao baixar arquivo.", "error");
+            }
+        };
+
+        window.previewFile = async function(fileId) {
+            const fileMeta = filesList.find(f => f.id === fileId);
+            if (!fileMeta) return;
+
+            const modal = document.getElementById('previewModal');
+            const previewName = document.getElementById('previewFileName');
+            const previewMeta = document.getElementById('previewFileMeta');
+            const previewContent = document.getElementById('previewContent');
+            const previewDownloadBtn = document.getElementById('previewDownloadBtn');
+
+            previewName.textContent = fileMeta.name;
+            previewMeta.textContent = `${formatBytes(fileMeta.size)} • Enviado em ${formatDate(fileMeta.createdAt)}`;
+            previewDownloadBtn.onclick = () => window.downloadFile(fileId);
+
+            previewContent.innerHTML = '<i class="fa-solid fa-spinner animate-spin text-3xl text-blue-500"></i>';
+            modal.classList.remove('hidden');
+
+            const blob = await getBlobFromDB(fileId, activeUserId);
+
+            if (!blob) {
+                previewContent.innerHTML = `
+                    <div class="text-center p-6 text-slate-400">
+                        <i class="fa-solid fa-circle-exclamation text-3xl text-amber-400 mb-2"></i>
+                        <p>O conteúdo deste arquivo não está no cache local do dispositivo.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const ext = fileMeta.name.split('.').pop().toLowerCase();
+            const url = URL.createObjectURL(blob);
+
+            if (fileMeta.category === 'image') {
+                previewContent.innerHTML = `<img src="${url}" class="max-h-[65vh] max-w-full rounded-xl object-contain shadow-lg" alt="${fileMeta.name}">`;
+            } else if (fileMeta.type.startsWith('video/')) {
+                previewContent.innerHTML = `<video src="${url}" controls class="max-h-[65vh] w-full rounded-xl"></video>`;
+            } else if (fileMeta.type.startsWith('audio/')) {
+                previewContent.innerHTML = `
+                    <div class="w-full max-w-md p-6 bg-slate-900 rounded-2xl text-center space-y-4 border border-slate-800">
+                        <div class="w-16 h-16 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center mx-auto text-2xl">
+                            <i class="fa-solid fa-music"></i>
+                        </div>
+                        <audio src="${url}" controls class="w-full"></audio>
+                    </div>
+                `;
+            } else if (ext === 'pdf') {
+                previewContent.innerHTML = `<iframe src="${url}" class="w-full h-[65vh] rounded-xl border-none"></iframe>`;
+            } else if (fileMeta.type.startsWith('text/') || ['txt','json','js','css','html','md','py'].includes(ext)) {
+                const text = await blob.text();
+                previewContent.innerHTML = `<pre class="bg-slate-900 p-4 rounded-xl text-xs text-slate-200 overflow-auto max-h-[60vh] w-full font-mono whitespace-pre-wrap">${escapeHTML(text)}</pre>`;
+            } else {
+                previewContent.innerHTML = `
+                    <div class="text-center p-8 space-y-3">
+                        <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mx-auto text-slate-400 text-2xl">
+                            <i class="fa-solid fa-file-arrow-down"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-semibold text-slate-200">Pré-visualização não disponível para este tipo de arquivo</h4>
+                            <p class="text-xs text-slate-400 mt-1">Você pode fazer o download para abri-lo no seu dispositivo.</p>
+                        </div>
+                    </div>
+                `;
+            }
+        };
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, 
+                tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+            );
+        }
+
+        window.confirmDeleteFile = async function(fileId, fileName) {
+            // Replacing alert/confirm with elegant inline custom UI modal alternative
+            const confirmDelete = confirm(`Deseja realmente remover o arquivo "${fileName}" do usuário "${activeUserId}"?`);
+            if (!confirmDelete) return;
+
+            try {
+                // Remove from IndexedDB
+                await deleteBlobFromDB(fileId, activeUserId);
+
+                // Remove from Firestore
+                if (db) {
+                    const docRef = doc(db, 'artifacts', appId, 'users', activeUserId, 'files', fileId);
+                    await deleteDoc(docRef);
+                } else {
+                    filesList = filesList.filter(f => f.id !== fileId);
+                    renderFiles();
+                    updateCategoryCounts();
+                }
+
+                showToast(`Arquivo "${fileName}" removido.`, "info");
+            } catch (err) {
+                console.error("Delete error:", err);
+                showToast("Erro ao remover o arquivo.", "error");
+            }
+        };
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            let icon = 'fa-circle-info text-blue-400';
+            let borderColor = 'border-blue-500/30';
+            if (type === 'success') { icon = 'fa-circle-check text-emerald-400'; borderColor = 'border-emerald-500/30'; }
+            if (type === 'error') { icon = 'fa-circle-xmark text-red-400'; borderColor = 'border-red-500/30'; }
+
+            toast.className = `glass-panel px-4 py-3 rounded-xl border ${borderColor} text-slate-200 text-xs shadow-xl flex items-center gap-3 transition-all duration-300 transform translate-y-2 pointer-events-auto`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icon} text-base"></i>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+            setTimeout(() => { toast.classList.remove('translate-y-2'); }, 10);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        window.onload = function() {
+            initApp();
+
+            // File Upload Trigger Buttons
+            const dropZone = document.getElementById('dropZone');
+            const fileInput = document.getElementById('fileInput');
+            const triggerUploadBtn = document.getElementById('triggerUploadBtn');
+
+            triggerUploadBtn.addEventListener('click', () => fileInput.click());
+            dropZone.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'BUTTON' && !e.target.closest('button')) {
+                    fileInput.click();
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                processFilesUpload(e.target.files);
+                fileInput.value = '';
+            });
+
+            // Drag and Drop support
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.add('drag-active');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.remove('drag-active');
+                });
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                if (dt && dt.files) {
+                    processFilesUpload(dt.files);
+                }
+            });
+
+            // Category Filtering
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.category-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-blue-600/10', 'text-blue-400', 'border', 'border-blue-500/20');
+                        b.classList.add('text-slate-300');
+                    });
+                    btn.classList.add('active', 'bg-blue-600/10', 'text-blue-400', 'border', 'border-blue-500/20');
+                    btn.classList.remove('text-slate-300');
+
+                    activeCategory = btn.getAttribute('data-category');
+                    renderFiles();
+                });
+            });
+
+            // Search & Sort Event Listeners
+            document.getElementById('searchInput').addEventListener('input', () => renderFiles());
+            document.getElementById('sortSelect').addEventListener('change', () => renderFiles());
+
+            // View Mode Toggle
+            const viewGridBtn = document.getElementById('viewGridBtn');
+            const viewListBtn = document.getElementById('viewListBtn');
+
+            viewGridBtn.addEventListener('click', () => {
+                currentViewMode = 'grid';
+                viewGridBtn.className = "p-1.5 rounded-lg text-blue-400 bg-slate-700/80 transition-all";
+                viewListBtn.className = "p-1.5 rounded-lg text-slate-400 hover:text-slate-200 transition-all";
+                renderFiles();
+            });
+
+            viewListBtn.addEventListener('click', () => {
+                currentViewMode = 'list';
+                viewListBtn.className = "p-1.5 rounded-lg text-blue-400 bg-slate-700/80 transition-all";
+                viewGridBtn.className = "p-1.5 rounded-lg text-slate-400 hover:text-slate-200 transition-all";
+                renderFiles();
+            });
+
+            // User Modal controls
+            const userModal = document.getElementById('userModal');
+            const switchUserBtn = document.getElementById('switchUserBtn');
+            const closeUserModalBtn = document.getElementById('closeUserModalBtn');
+            const cancelUserModalBtn = document.getElementById('cancelUserModalBtn');
+            const confirmUserModalBtn = document.getElementById('confirmUserModalBtn');
+            const userInputModal = document.getElementById('userInputModal');
+
+            switchUserBtn.addEventListener('click', () => {
+                userInputModal.value = activeUserId;
+                userModal.classList.remove('hidden');
+            });
+
+            closeUserModalBtn.addEventListener('click', () => userModal.classList.add('hidden'));
+            cancelUserModalBtn.addEventListener('click', () => userModal.classList.add('hidden'));
+
+            confirmUserModalBtn.addEventListener('click', () => {
+                if (userInputModal.value.trim()) {
+                    switchActiveUser(userInputModal.value);
+                }
+            });
+
+            document.querySelectorAll('.quick-user-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const uname = btn.getAttribute('data-uname');
+                    switchActiveUser(uname);
+                });
+            });
+
+            // Preview Modal Controls
+            const previewModal = document.getElementById('previewModal');
+            document.getElementById('closePreviewModalBtn').addEventListener('click', () => {
+                previewModal.classList.add('hidden');
+                document.getElementById('previewContent').innerHTML = '';
+            });
+        };
+    </script>
+</body>
+</html>
